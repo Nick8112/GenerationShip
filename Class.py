@@ -4,6 +4,9 @@ import random
 import matplotlib.pyplot as plt
 import sys
 import time
+from statistics import NormalDist
+
+
 BANNER = r"""
         /\
        /  \
@@ -34,6 +37,29 @@ Fail = r""" _______ _________ _______  _______ _________ _______  _          ___
 
 
 
+
+win = r""" _______ _________ _______  _______ _________ _______  _          _______           _______  _______  _______  _______  _______   
+(       )\__   __/(  ____ \(  ____ \\__   __/(  ___  )( (    /|  (  ____ \|\     /|(  ____ \(  ____ \(  ____ \(  ____ \(  ____ \  
+| () () |   ) (   | (    \/| (    \/   ) (   | (   ) ||  \  ( |  | (    \/| )   ( || (    \/| (    \/| (    \/| (    \/| (    \/  
+| || || |   | |   | (_____ | (_____    | |   | |   | ||   \ | |  | (_____ | |   | || |      | |      | (__    | (_____ | (_____   
+| |(_)| |   | |   (_____  )(_____  )   | |   | |   | || (\ \) |  (_____  )| |   | || |      | |      |  __)   (_____  )(_____  )  
+| |   | |   | |         ) |      ) |   | |   | |   | || | \   |        ) || |   | || |      | |      | (            ) |      ) |  
+| )   ( |___) (___/\____) |/\____) |___) (___| (___) || )  \  |  /\____) || (___) || (____/\| (____/\| (____/\/\____) |/\____) |  
+|/     \|\_______/\_______)\_______)\_______/(_______)|/    )_)  \_______)(_______)(_______/(_______/(_______/\_______)\_______)  
+"""
+win2 = r"""                                                                                                                              
+  ====================================
+  ||   THE CREW HAS ARRIVED SAFELY  ||
+  ====================================
+"""
+
+
+
+
+
+
+
+
 Timer1 = r"""   =========================
   ||    THREE  ||
   =========================
@@ -52,6 +78,37 @@ Launch = r"""
   ||    LAUNCH!!   ||
   =========================
 """
+
+
+
+EXPLOSION = r"""
+        .     *      \   |   /      *     .
+   *       .     \    \  |  /    /      .      *
+               .-~~~~~~~~~~~~~~~~-.
+    -------   (     B O O M ! !     )   -------
+               '-~~~~~~~~~~~~~~~~-'
+     .       /    /    /      \    \    \      .
+                  *    |/\/\|     *
+                       | () |
+                       |    |
+                      /|    |\
+                     /_|____|_\
+                       /_||_\
+                        *~~*
+"""
+EXPLOSION2 = r"""                                                                                                                              
+  =============================
+  ||   CATASTROPHIC FAILURE  ||
+  =============================
+"""
+
+
+
+
+
+
+
+
 Start = [Timer1, Timer2, Timer3, Launch]
 @dataclass
 class Person:
@@ -60,6 +117,8 @@ class Person:
 	job: str
 	partnered: bool = False # I will implement a way for partnered people to "remain" with their spouse throughout their life eventually 
 	alive: bool = True
+	sick: bool = False
+	time_sick: int = 0 
 	sex: bool = field(default_factory=lambda: random.choice([True,False])) #True = male, fix later
 	
 	
@@ -102,6 +161,10 @@ class Simulation:
 			elif 0.25 < roll <=0.5:
 				start_age = random.randint(min_start_age, max_start_age)
 				new_person = Person(start_age, job = "Maintenance")
+			
+			elif 0.5 < roll <=0.75:
+				start_age = random.randint(min_start_age, max_start_age)
+				new_person = Person(start_age, job = "Medical")
 			
 				
 			else:
@@ -293,17 +356,27 @@ class Simulation:
 		
 		Year_births = self.birth_check()
 		
+		sick_crew = self.ship.sick_check(self.living_people())
+		
+		doctors, sick_deaths = self.ship.medical_staff(self.living_people(), sick_crew)
+		
 		farmers, food = self.ship.farming(self.living_people())
 		
 		hunger = self.ship.food_consume(len(self.living_people())) 
 		
+		#self.ship.maintenance(self.living_people())
+		
+		self.ship.degrade_ship()
+		
+		maintenance = self.ship.maintenance(self.living_people())
+		
 		Year_deaths = self.death_check(hunger)
 		
-		self.ship.maintanence(self.living_people())
+
 		
 		
 		
-		return Year_births, Year_deaths, farmers, food
+		return Year_births, Year_deaths, farmers, food, maintenance, doctors, sick_deaths
 							
 			
 	def run(self):
@@ -312,7 +385,10 @@ class Simulation:
 		population_over_time = []
 		births = []
 		deaths = []
-		
+		farmer_num =[]
+		maint_num =[]
+		medical_num = []
+		sick_deaths =[]
 		time.sleep(2)
 		
 		for i in range(4):
@@ -322,10 +398,16 @@ class Simulation:
 		time.sleep(1)
 		
 		for _ in range(self.voyage_time):
-			year_births, year_deaths, farmers, food = self.step()
+			year_births, year_deaths, farmers, food, maint, docs, sick = self.step()
 			births.append(year_births)
 			living = self.living_people()
 			living_count = len(living)
+			farmer_count = len(farmers)
+			farmer_num.append(farmer_count)
+			maint_count = len(maint)
+			maint_num.append(maint_count)
+			doc_count = len(docs)
+			medical_num.append(doc_count)
 			population_over_time.append(living_count)
 			death_count = len(self.dead_people())
 			deaths.append(year_deaths)
@@ -344,50 +426,87 @@ class Simulation:
 			
 		
 			if self.year % 1 == 0:
-		
-				print(f"{self.year} years after departure: There are {living_count} people living, and {death_count} have died")
+			
+				print(f"{self.year} years after departure: There are {living_count} people living, and {death_count} have died.")
 				if self.averages()[1] == None:
 					print("No one has died.")
 				elif avg_dead != None:
 					print(f"The average age is {avg_living}, the average age of death is {avg_dead}")
-				print(f"{year_births} babies were born this year!\n")
+				print(f"{year_births} babies were born this year!")
+				print(f"The ships condition is {self.ship.condition}")
+				print(f"{sick} have died due to disease\n")
+				
 				
 			if len(living) == 0:
 				print(Fail1)
 				print(Fail)
 				times = np.linspace(0, self.year,len(population_over_time))
-				plt.plot(times, population_over_time)
+				plt.plot(times, population_over_time, label = "Total Population")
+				plt.plot(times, farmer_num, label = "Farmers")
+				plt.plot(times, maint_num, label = "Maintenance")
 				plt.ylabel("Crew Population")
 				plt.xlabel("Years")
-				plt.grid(True)                                      #I like graphs
+				plt.grid(True) 
+				plt.legend()                                     #I like graphs
 				plt.show()
-				plt.plot(times, births)
-				plt.ylabel("Births")
+				plt.plot(times, births, label = "Births")
+				plt.plot(times, deaths, label = "Deaths")
+				plt.ylabel("Number per Year")
 				plt.xlabel("Years")
+				plt.legend()
 				plt.grid(True)
 				plt.show()
-				plt.plot(times, deaths)
-				plt.ylabel("Deaths")
+		
+				sys.exit(1)
+		
+			
+			if self.ship.condition <= 0:
+				print(EXPLOSION2)
+				print(EXPLOSION)
+				times = np.linspace(0, self.year,len(population_over_time))
+				plt.plot(times, population_over_time, label = "Total Population")
+				plt.plot(times, farmer_num, label = "Farmers")
+				plt.plot(times, maint_num, label = "Maintenance")
+				plt.ylabel("Crew Population")
 				plt.xlabel("Years")
+				plt.grid(True) 
+				plt.legend()                                     #I like graphs
+				plt.show()
+				plt.plot(times, births, label = "Births")
+				plt.plot(times, deaths, label = "Deaths")
+				plt.ylabel("Number per Year")
+				plt.xlabel("Years")
+				plt.legend()
 				plt.grid(True)
 				plt.show()
 				sys.exit(1)
+				
+				
+			
+		if self.year == self.voyage_time:
+			print(win2)
+			print(win)
+		
+			
+			
+		
 			
 			
 		times = np.linspace(0, self.voyage_time,len(population_over_time))
-		plt.plot(times, population_over_time)
+		plt.plot(times, population_over_time, label = "Total Population")
+		plt.plot(times, farmer_num, label = "Farmers")
+		plt.plot(times, maint_num, label = "Maintenance")
+		plt.plot(times, medical_num, label = "Medical Staff")
 		plt.ylabel("Crew Population")
 		plt.xlabel("Years")
-		plt.grid(True)                                      #I like graphs
+		plt.grid(True) 
+		plt.legend()                                     #I like graphs
 		plt.show()
-		plt.plot(times, births)
-		plt.ylabel("Births")
+		plt.plot(times, births, label = "Births")
+		plt.plot(times, deaths, label = "Deaths")
+		plt.ylabel("Number per Year")
 		plt.xlabel("Years")
-		plt.grid(True)
-		plt.show()
-		plt.plot(times, deaths)
-		plt.ylabel("Deaths")
-		plt.xlabel("Years")
+		plt.legend()
 		plt.grid(True)
 		plt.show()
 		
@@ -404,6 +523,72 @@ class Ship:
 	
 	
 	
+	
+	
+	
+	def sick_check(self,crew):
+		
+		sick_crew = []
+		sick_chance = 0.01 # people have a 1% to get seriously ill each year
+		for person in crew:
+			if person.sick == True:
+				sick_crew.append(person)
+				person.time_sick += 1
+				
+			if person.sick == False:
+				roll = random.random()	
+				if roll < sick_chance:
+					person.sick = True
+					person.time_sick += 1
+					sick_crew.append(person)
+		return sick_crew
+				
+		
+		
+		
+		
+	def medical_staff(self,crew, sick_crew):
+		
+		
+		workers = []
+		deaths = 0
+		for person in crew:
+			if 18 <= person.age < 60 and person.job == "Medical":  #grab current maintenance and have chance hire more once they turn 18
+				workers.append(person)
+			if person.age == 18 and person.job == "None":
+				roll = random.random()
+				if roll <= 0.25: 
+					person.job = "Medical"
+					workers.append(person)
+			if person.age >= 60 and person.job == "Medical": #Happy retirement! 
+				person.job = "None"
+		
+		for person in workers:
+			if person.sick == True:
+				workers.remove(person) 
+		
+		print(f'There are currently {len(workers)} Medical staff workers')
+		
+		medical_strength = len(workers)/len(crew) # medical staff need to service everyone, not just the very sick
+		
+		for person in sick_crew:
+			survival_chance = 1 - (person.age * (1 + (person.time_sick/10))/100) + medical_strength
+			roll = random.random()
+			if roll > survival_chance:
+				person.alive = False     #If you are very sick, there is a chance of you dying every year
+				deaths += 1
+			elif roll < survival_chance:
+				person.sick = False
+				person.time_sick = 0
+		
+		
+			
+		return workers, deaths
+		
+	
+		
+	
+	
 	def farming(self, crew):
 		
 		workers = []
@@ -412,11 +597,16 @@ class Ship:
 				workers.append(person)
 			if person.age == 18 and person.job == "None":
 				roll = random.random()
-				if roll <= 0.25:
+				if roll <= 0.33:
 					person.job = "Farmer"
 					workers.append(person)
 			if person.age >= 60 and person.job == "Farmer": #Happy retirement! 
-				person.job == "None"
+				person.job = "None"
+				
+		for person in workers:
+			if person.sick == True:
+				workers.remove(person) # sick people dont work
+		
 		
 		print(f'There are currently {len(workers)} Farmers working')
 		
@@ -446,39 +636,69 @@ class Ship:
 		return 1 - feed_index	# a value of 0 adds nothing to the death probability 
 	
 	
-	def condition(self):
+	def degrade_ship(self):
 		
 		self.condition -= 5
 		
-		return self.condition
 		
-	def maintanence(self, crew):
+		
+		
+		
+	def maintenance(self, crew): 
 	
 		workers = []
 		for person in crew:
-			if 18 <= person.age < 60 and person.job == "Maintanence":  #grab current maintanence and have chance hire more once they turn 18
+			if 18 <= person.age < 60 and person.job == "Maintenance":  #grab current maintenance and have chance hire more once they turn 18
 				workers.append(person)
 			if person.age == 18 and person.job == "None":
 				roll = random.random()
-				if roll <= 0.25:
-					person.job = "Farmer"
+				if roll <= 0.5: 
+					person.job = "Maintenance"
 					workers.append(person)
-			if person.age >= 60 and person.job == "Maintanence": #Happy retirement! 
-				person.job == "None"
-		
-		print(f'There are currently {len(workers)} Maintanence workers')
+			if person.age >= 60 and person.job == "Maintenance": #Happy retirement! 
+				person.job = "None"
 		
 		
+		for person in workers:
+			if person.sick == True:
+				workers.remove(person) 
+		
+		
+		print(f'There are currently {len(workers)} Maintenance workers')
+		
+		
+		if len(workers)/len(crew) >= 0.10:
+			repair = 6
+		elif 0.07 <= len(workers)/len(crew) < 0.10:
+			repair = 5
+		elif 0.05 <= len(workers)/len(crew) < 0.07:
+			repair = 4
+		elif 0.03 <= len(workers)/len(crew) < 0.05:
+			repair = 3
+		elif 0.01 <= len(workers)/len(crew) < 0.03:
+			repair = 2
+		elif 0 <= len(workers)/len(crew) < 0.01 :
+			repair = 0
+		
+		self.condition += repair 
+		
+		if self.condition > 100:           # 100 is mint condition 
+			self.condition = 100
+		
+		failure_chance = 1 - np.sqrt(self.condition/100) #chance of a catastrophic failure based off ship's condition after repair
+		
+		roll = random.random()
+		if failure_chance > roll:
+			self.condition -= 5   
 		
 		
 		
-		
+		return workers
 		
 		
 	
 		
 		
-	
 		
 		
 		
