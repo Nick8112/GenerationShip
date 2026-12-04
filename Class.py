@@ -370,7 +370,7 @@ class Simulation:
 		
 		maintenance = self.ship.maintenance(self.living_people())
 		
-		Year_deaths = self.death_check(hunger)
+		Year_deaths = self.death_check(hunger) + sick_deaths
 		
 
 		
@@ -444,6 +444,7 @@ class Simulation:
 				plt.plot(times, population_over_time, label = "Total Population")
 				plt.plot(times, farmer_num, label = "Farmers")
 				plt.plot(times, maint_num, label = "Maintenance")
+				plt.plot(times, medical_num, label = "Medical Staff")
 				plt.ylabel("Crew Population")
 				plt.xlabel("Years")
 				plt.grid(True) 
@@ -467,6 +468,7 @@ class Simulation:
 				plt.plot(times, population_over_time, label = "Total Population")
 				plt.plot(times, farmer_num, label = "Farmers")
 				plt.plot(times, maint_num, label = "Maintenance")
+				plt.plot(times, medical_num, label = "Medical Staff")
 				plt.ylabel("Crew Population")
 				plt.xlabel("Years")
 				plt.grid(True) 
@@ -535,7 +537,7 @@ class Ship:
 				sick_crew.append(person)
 				person.time_sick += 1
 				
-			if person.sick == False:
+			elif person.sick == False:
 				roll = random.random()	
 				if roll < sick_chance:
 					person.sick = True
@@ -549,13 +551,13 @@ class Ship:
 		
 	def medical_staff(self,crew, sick_crew):
 		
-		
+		dist = NormalDist(mu=3, sigma = 1.4) #normal distrbution for cure chance with an average of 30 years old
 		workers = []
 		deaths = 0
 		for person in crew:
-			if 18 <= person.age < 60 and person.job == "Medical":  #grab current maintenance and have chance hire more once they turn 18
+			if 18 <= person.age < 60 and person.job == "Medical" and person.sick == False:  #grab current maintenance and have chance hire more once they turn 18
 				workers.append(person)
-			if person.age == 18 and person.job == "None":
+			if person.age == 18 and person.job == "None" and person.sick == False:
 				roll = random.random()
 				if roll <= 0.25: 
 					person.job = "Medical"
@@ -563,24 +565,30 @@ class Ship:
 			if person.age >= 60 and person.job == "Medical": #Happy retirement! 
 				person.job = "None"
 		
-		for person in workers:
-			if person.sick == True:
-				workers.remove(person) 
+		
 		
 		print(f'There are currently {len(workers)} Medical staff workers')
 		
 		medical_strength = len(workers)/len(crew) # medical staff need to service everyone, not just the very sick
 		
 		for person in sick_crew:
+
+			roll = random.random()
+			cure_chance =  1 - (dist.cdf(person.age/10) - medical_strength) 
+			if roll < cure_chance:
+				person.sick = False
+				person.time_sick = 0
+		
+		sick_crew = [person for person in sick_crew if person.sick == True]
+		
+			
+		for person in sick_crew:
 			survival_chance = 1 - (person.age * (1 + (person.time_sick/10))/100) + medical_strength
 			roll = random.random()
 			if roll > survival_chance:
 				person.alive = False     #If you are very sick, there is a chance of you dying every year
 				deaths += 1
-			elif roll < survival_chance:
-				person.sick = False
-				person.time_sick = 0
-		
+			
 		
 			
 		return workers, deaths
@@ -593,9 +601,9 @@ class Ship:
 		
 		workers = []
 		for person in crew:
-			if 18 <= person.age < 60 and person.job == "Farmer":  #grab current farmers and have chance hire more once they turn 18
+			if 18 <= person.age < 60 and person.job == "Farmer" and person.sick == False:  #grab current farmers and have chance hire more once they turn 18
 				workers.append(person)
-			if person.age == 18 and person.job == "None":
+			if person.age == 18 and person.job == "None" and person.sick == False:
 				roll = random.random()
 				if roll <= 0.33:
 					person.job = "Farmer"
@@ -603,10 +611,7 @@ class Ship:
 			if person.age >= 60 and person.job == "Farmer": #Happy retirement! 
 				person.job = "None"
 				
-		for person in workers:
-			if person.sick == True:
-				workers.remove(person) # sick people dont work
-		
+
 		
 		print(f'There are currently {len(workers)} Farmers working')
 		
@@ -648,9 +653,9 @@ class Ship:
 	
 		workers = []
 		for person in crew:
-			if 18 <= person.age < 60 and person.job == "Maintenance":  #grab current maintenance and have chance hire more once they turn 18
+			if 18 <= person.age < 60 and person.job == "Maintenance" and person.sick == False:  #grab current maintenance and have chance hire more once they turn 18
 				workers.append(person)
-			if person.age == 18 and person.job == "None":
+			if person.age == 18 and person.job == "None" and person.sick == False:
 				roll = random.random()
 				if roll <= 0.5: 
 					person.job = "Maintenance"
@@ -658,10 +663,7 @@ class Ship:
 			if person.age >= 60 and person.job == "Maintenance": #Happy retirement! 
 				person.job = "None"
 		
-		
-		for person in workers:
-			if person.sick == True:
-				workers.remove(person) 
+ 
 		
 		
 		print(f'There are currently {len(workers)} Maintenance workers')
